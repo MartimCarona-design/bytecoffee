@@ -1,132 +1,229 @@
 /*
-    Máquina de Café - Vending Machine
-    Autor(es): Exemplo - Martim Carona e José David, TGPSI, Nº 16 e Nº 14
+    MÃ¡quina de CafÃ© - Vending Machine
+    Autor(es): Martim Carona e JosÃ© David, TGPSI, NÂº 16 e NÂº 14
 */
 
 #include <stdio.h>
+#include <string.h>
+#include <math.h>
 
-// ---- PROTÓTIPOS ----
-void mostrarMenu();
+#define MAX_PRODUTOS 10
+#define MAX_STOCK 12
+#define PIN 1234
+
+// ---- PROTOTIPOS ----
+void mostrarMenu(char produtos[][30], int precos[], int stock[]);
 int validarMoeda(int valor);
 int receberPagamento(int preco);
-void mostrarResumo(int totalVendas[], float faturado);
+void mostrarResumo(int vendidos[], float faturado);
+void modoGestao(char produtos[][30], int precos[], int stock[]);
+int validarPIN();
 
-// ---- FUNÇÃO PRINCIPAL ----
+// ---- FUNCAO PRINCIPAL ----
 int main() {
-    int opcao = 0;
-    int preco = 0;
-    int totalVendas[7] = {0};
-    float faturado = 0.0;
-    int precos[7] = {70, 70, 80, 95, 85, 95, 60};
 
-    do {
-        mostrarMenu();
+    char produtos[MAX_PRODUTOS][30] = {
+        "Cafe Longo","Cafe Curto","Cafe Pingado","Cappuccino","Chocolate",
+        "Galao","Cha de Limao","Leite","Mocaccino","Cha Preto"
+    };
+
+    int precos[MAX_PRODUTOS] = {70,70,80,95,85,95,60,75,100,65};
+    int stock[MAX_PRODUTOS] = {5,5,5,5,5,5,5,5,5,5};
+    int vendidos[MAX_PRODUTOS] = {0};
+
+    int opcao;
+    float faturado = 0;
+
+    while(1) {
+
+        mostrarMenu(produtos, precos, stock);
+
         printf("\nEscolha um produto: ");
+        scanf("%d",&opcao);
 
-        if (scanf("%d", &opcao) != 1) {
-            while (getchar() != '\n');
-            printf("Entrada invalida!\n");
+        if(opcao == -99) {
+            modoGestao(produtos, precos, stock);
             continue;
         }
 
-        if (opcao >= 1 && opcao <= 7) {
-            preco = precos[opcao - 1];
-            printf("Produto custa %d centimos.\n", preco);
-
-            int pago = receberPagamento(preco);
-
-            totalVendas[opcao - 1]++;
-            faturado += (float)preco / 100.0;
-
-            if (pago > preco) {
-                int troco = pago - preco;
-                printf("Troco: %d centimos.\n", troco);
-            }
-
-            printf("A preparar o produto...\n\n");
-        }
-        else if (opcao != -99) {
-            printf("Opcao invalida.\n");
+        if(opcao < 1 || opcao > MAX_PRODUTOS) {
+            printf("Opcao invalida!\n");
+            continue;
         }
 
-    } while (opcao != -99);
+        int i = opcao - 1;
 
-    mostrarResumo(totalVendas, faturado);
+        if(stock[i] == 0) {
+            printf("Produto ESGOTADO!\n");
+            continue;
+        }
 
-    return 0;
-}
+        int preco = precos[i];
 
-// ---- FUNÇÃO: MOSTRAR MENU ----
-void mostrarMenu() {
-    printf("\n=== MAQUINA DE CAFE ===\n");
-    printf("1 - Cafe Longo - 70c\n");
-    printf("2 - Cafe Curto - 70c\n");
-    printf("3 - Cafe Pingado - 80c\n");
-    printf("4 - Cappuccino - 95c\n");
-    printf("5 - Chocolate - 85c\n");
-    printf("6 - Galao - 95c\n");
-    printf("7 - Cha de Limao - 60c\n");
-    printf("-99 - Desligar\n");
-}
+        printf("Preco: %d centimos\n",preco);
 
-// ---- FUNÇÃO: VALIDAR MOEDAS ----
-int validarMoeda(int valor) {
-    if (valor == 5 || valor == 10 || valor == 20 || valor == 50 || valor == 100 || valor == 200) {
-        return 1;
+        int pago = receberPagamento(preco);
+
+        if(pago == -1) {
+            printf("Operacao cancelada.\n");
+            continue;
+        }
+
+        if(pago > preco) {
+            printf("Troco: %d centimos\n",pago-preco);
+        }
+
+        stock[i]--;
+        vendidos[i]++;
+        faturado += (float)preco/100;
+
+        printf("A preparar %s...\n",produtos[i]);
+
+        char talao;
+        printf("Deseja talao? (s/n): ");
+        scanf(" %c",&talao);
+
+        if(talao == 's' || talao == 'S') {
+            printf("\n---- TALAO ----\n");
+            printf("Produto: %s\n",produtos[i]);
+            printf("Preco: %.2f euros\n",(float)preco/100);
+            printf("----------------\n");
+        }
     }
+
+    mostrarResumo(vendidos,faturado);
+
     return 0;
 }
 
-// ---- FUNÇÃO: RECEBER PAGAMENTO (ACEITA 0,20 / 0.20) ----
+// ---- MENU ----
+void mostrarMenu(char produtos[][30], int precos[], int stock[]) {
+
+    printf("\n=== BYTE COFFEE ===\n");
+
+    for(int i=0;i<MAX_PRODUTOS;i++) {
+
+        if(stock[i]==0)
+            printf("%d - %s --- ESGOTADO\n",i+1,produtos[i]);
+        else
+            printf("%d - %s --- %.2fâ‚¬\n",i+1,produtos[i],precos[i]/100.0);
+
+    }
+
+}
+
+// ---- VALIDAR MOEDA ----
+int validarMoeda(int valor) {
+
+    if(valor==5 || valor==10 || valor==20 || valor==50 || valor==100 || valor==200)
+        return 1;
+
+    return 0;
+}
+
+// ---- PAGAMENTO ----
 int receberPagamento(int preco) {
+
     int soma = 0;
-    char buffer[20];
-    float moedaFloat;
-    int moedaCent;
+    float moeda;
 
-    while (soma < preco) {
-        printf("Introduza moeda (ex: 0,20 ou 0.20 ou 1 ou 2): ");
+    printf("Moedas aceites: 0.05 0.10 0.20 0.50 1 2\n");
 
-        if (scanf("%s", buffer) != 1) {
-            while (getchar() != '\n');
-            printf("Entrada invalida!\n");
-            continue;
+    while(soma < preco) {
+
+        printf("Inserir moeda (0 cancela): ");
+        scanf("%f",&moeda);
+
+        if(moeda == 0) {
+            printf("Devolvido: %d centimos\n",soma);
+            return -1;
         }
 
-        // Substituir virgula por ponto
-        for (int i = 0; buffer[i] != '\0'; i++) {
-            if (buffer[i] == ',')
-                buffer[i] = '.';
-        }
+        int valor = (int)round(moeda * 100);
 
-        // Converter para float
-        if (sscanf(buffer, "%f", &moedaFloat) != 1) {
-            printf("Formato invalido!\n");
-            continue;
-        }
+        if(validarMoeda(valor)) {
 
-        // Converter para centimos
-        moedaCent = (int)(moedaFloat * 100 + 0.5);
+            soma += valor;
+            printf("Total: %d centimos\n",soma);
 
-        if (validarMoeda(moedaCent)) {
-            soma += moedaCent;
-            printf("Total inserido: %d centimos\n", soma);
         } else {
-            printf("Moeda nao aceita!\n");
+            printf("Moeda nao aceite!\n");
         }
     }
 
     return soma;
 }
 
-// ---- FUNÇÃO: RESUMO FINAL ----
-void mostrarResumo(int totalVendas[], float faturado) {
-    printf("\n=== MAQUINA DESLIGADA ===\n");
-    printf("---- RESUMO DE VENDAS ----\n");
+// ---- MODO GESTAO ----
+void modoGestao(char produtos[][30], int precos[], int stock[]) {
 
-    for (int i = 0; i < 7; i++) {
-        printf("Produto %d vendidos: %d\n", i+1, totalVendas[i]);
+    if(!validarPIN()) {
+        printf("PIN incorreto!\n");
+        return;
     }
 
-    printf("\nTotal faturado: %.2f euros\n", faturado);
+    int op;
+
+    do {
+
+        printf("\n=== MODO GESTAO ===\n");
+        printf("1 - Alterar nome produto\n");
+        printf("2 - Alterar preco\n");
+        printf("3 - Alterar stock\n");
+        printf("0 - Sair\n");
+
+        scanf("%d",&op);
+
+        int i;
+
+        switch(op) {
+
+        case 1:
+            printf("Produto (1-10): ");
+            scanf("%d",&i);
+            printf("Novo nome: ");
+            scanf("%s",produtos[i-1]);
+            break;
+
+        case 2:
+            printf("Produto (1-10): ");
+            scanf("%d",&i);
+            printf("Novo preco (centimos): ");
+            scanf("%d",&precos[i-1]);
+            break;
+
+        case 3:
+            printf("Produto (1-10): ");
+            scanf("%d",&i);
+            printf("Novo stock (max %d): ",MAX_STOCK);
+            scanf("%d",&stock[i-1]);
+            break;
+        }
+
+    } while(op!=0);
+}
+
+// ---- VALIDAR PIN ----
+int validarPIN() {
+
+    int pin;
+
+    printf("Introduza PIN: ");
+    scanf("%d",&pin);
+
+    if(pin == PIN)
+        return 1;
+
+    return 0;
+}
+
+// ---- RESUMO ----
+void mostrarResumo(int vendidos[], float faturado) {
+
+    printf("\n---- RELATORIO ----\n");
+
+    for(int i=0;i<MAX_PRODUTOS;i++)
+        printf("Produto %d vendidos: %d\n",i+1,vendidos[i]);
+
+    printf("Total faturado: %.2f euros\n",faturado);
 }
